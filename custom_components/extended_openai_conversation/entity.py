@@ -72,6 +72,25 @@ _LOGGER = logging.getLogger(__name__)
 # Max number of back and forth with the LLM to generate a response
 MAX_TOOL_ITERATIONS = 20
 
+# Homelab: said to the model, as the user, in the request that follows the last allowed tool call.
+# With tool_choice "none" and nothing else, a model that wants one more search returns an empty
+# message instead of an answer (Gemma 4 12B, 2026-11-30, 10 of 10; with this line 10 of 10 answer).
+LIMIT_NUDGE = (
+    "Do not call any more tools. Answer now, in one or two short sentences, from the results "
+    "above; if they do not settle it, say what they show."
+)
+
+
+def _messages_at_limit(messages: list[Any], n_requests: int) -> list[Any]:
+    """The messages for a request made once the function-call limit is reached.
+
+    The limit can be 0 (no tools at all): then there are no results to answer from and the
+    messages go out unchanged.
+    """
+    if n_requests <= 0:
+        return messages
+    return [*messages, {"role": "user", "content": LIMIT_NUDGE}]
+
 
 def _tool_result_data(content: conversation.ToolResultContent) -> Any:
     """Return the data of a tool result across Home Assistant versions.
@@ -384,13 +403,16 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
         for n_requests in range(MAX_TOOL_ITERATIONS):
             # Update tool_choice based on function call count
             # -1 means unlimited function calls
-            if tools and 0 <= max_function_calls <= n_requests:
+            at_limit = bool(tools) and 0 <= max_function_calls <= n_requests
+            request_messages = messages
+            if at_limit:
                 tool_kwargs["tool_choice"] = "none"
+                request_messages = _messages_at_limit(messages, n_requests)
 
-            _LOGGER.info("Prompt for %s: %s", model, json.dumps(messages))
+            _LOGGER.info("Prompt for %s: %s", model, json.dumps(request_messages))
 
             stream = await self._client.chat.completions.create(
-                messages=messages,
+                messages=request_messages,
                 **api_kwargs,
                 **tool_kwargs,
             )
@@ -439,6 +461,12 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
 
             # Check if we need to continue (if there are pending tool results)
             if not chat_log.unresponded_tool_results:
+                break
+
+            # Homelab: at the limit the model cannot call a tool, so a reply without one is all it
+            # will say. Asking again sends the identical request and gets the identical nothing:
+            # 18 repeats and 4.5 s before the Echo said "OK." (2026-11-30).
+            if at_limit and not pending_tool_calls:
                 break
 
     async def _transform_stream(

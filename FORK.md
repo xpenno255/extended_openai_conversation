@@ -41,6 +41,14 @@ model through Home Assistant's LLM API.
    the agent's system prompt, as Home Assistant's own agents do. Off by default because the
    built-in Assist API's instructions repeat the exposed entity list.
 
+7. **One request at the function-call limit, and it asks for an answer** (2026-11-30). Once
+   `max_function_calls_per_conversation` is reached the request goes out with `tool_choice: none`.
+   A model that wanted one more tool call then returned an empty message, the loop saw unanswered
+   tool results and re-sent the identical request until `MAX_TOOL_ITERATIONS`: 18 repeats and
+   4.5 s before the Echo said "OK." to "what temperature should I cook beef burgers". The request
+   at the limit now ends with `LIMIT_NUDGE` as a user message ("Do not call any more tools. Answer
+   now ... from the results above") and is made once.
+
 Guarded by `tests/test_homelab_llm_api.py` and `tests/test_homelab_voice_fallback.py`.
 
 ## Staying current

@@ -142,3 +142,67 @@ def test_empty_reply_after_a_failed_tool_is_the_fallback(caplog) -> None:
     ok = '{"status": "completed", "timers": []}'
     assert conv._empty_reply_speech(_turn(error, ok), "x") == SILENT_SUCCESS_SPEECH
     assert conv._empty_reply_speech(_turn(), "x") == FALLBACK_SPEECH
+
+
+async def test_at_the_function_call_limit_the_model_is_asked_once_to_answer(
+    monkeypatch,
+) -> None:
+    """Carried change 7: one request at the limit, with the instruction to answer, not 18 repeats.
+
+    2026-11-30: two web searches returned nothing useful, the third request (tool_choice none)
+    came back empty, and the loop re-sent it until MAX_TOOL_ITERATIONS before the Echo said "OK.".
+    """
+    from custom_components.extended_openai_conversation import entity as entity_module
+    from custom_components.extended_openai_conversation.entity import (
+        LIMIT_NUDGE,
+        ExtendedOpenAIBaseLLMEntity,
+        _messages_at_limit,
+    )
+
+    history = [{"role": "system", "content": "s"}, {"role": "user", "content": "q"}]
+    monkeypatch.setattr(
+        entity_module,
+        "_convert_content_to_param",
+        lambda content, shorten: list(history),
+    )
+
+    async def no_content(entity_id, stream):
+        return
+        yield  # an async generator that yields nothing: the model said nothing
+
+    chat_log = SimpleNamespace(
+        content=[],
+        async_add_delta_content_stream=no_content,
+        unresponded_tool_results=True,
+    )
+    create = AsyncMock(return_value=None)
+    this = SimpleNamespace(
+        subentry=SimpleNamespace(
+            data={
+                "chat_model": "gemma-4-26b-a4b",
+                "max_function_calls_per_conversation": 2,
+            }
+        ),
+        entity_id="conversation.test",
+        hass=None,
+        _client=SimpleNamespace(
+            chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+        ),
+        _transform_stream=lambda chat_log, stream: None,
+    )
+    tool = {"spec": {"name": "search_web", "description": "", "parameters": {}}}
+    await ExtendedOpenAIBaseLLMEntity._async_handle_chat_log(
+        this, chat_log, function_tools=[tool], exposed_entities=[], llm_context=None
+    )
+
+    assert create.await_count == 3, "two rounds with tools, then one at the limit"
+    choices = [call.kwargs["tool_choice"] for call in create.await_args_list]
+    assert choices == ["auto", "auto", "none"]
+    assert create.await_args_list[1].kwargs["messages"] == history
+    assert create.await_args_list[2].kwargs["messages"] == [
+        *history,
+        {"role": "user", "content": LIMIT_NUDGE},
+    ]
+    assert _messages_at_limit(history, 0) is history, (
+        "a limit of 0 has no results to answer from"
+    )
