@@ -32,6 +32,15 @@ model through Home Assistant's LLM API.
    Test (HA dev) are advisory (`continue-on-error`). Re-enable paused workflows on the repo's
    Actions tab ("A repository maintainer can choose to re-enable these"); there is no API for it.
 
+6. **Tool instructions reach the model** (2026-11-30). PR #446 hands the model the tools of the
+   selected Home Assistant LLM APIs but not the instructions each API supplies with them
+   (`APIInstance.api_prompt`). Tools for Assist's "General knowledge questions should be deferred
+   to the web search tool" therefore never arrived, and the Echo declined everyday questions
+   ("how long do you boil an egg") instead of searching. New advanced option **Pass tool
+   instructions to the model** (`include_api_prompt`, off by default) appends the API prompt to
+   the agent's system prompt, as Home Assistant's own agents do. Off by default because the
+   built-in Assist API's instructions repeat the exposed entity list.
+
 Guarded by `tests/test_homelab_llm_api.py` and `tests/test_homelab_voice_fallback.py`.
 
 ## Staying current

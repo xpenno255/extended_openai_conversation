@@ -104,6 +104,10 @@ FALLBACK_UNREACHABLE_SPEECH = "Sorry, I can't reach the language model just now.
 SILENT_SUCCESS_SPEECH = "OK."
 CONF_SHORTEN_TOOL_CALL_ID = "shorten_tool_call_id"
 DEFAULT_SHORTEN_TOOL_CALL_ID = False
+# Homelab: add the selected Home Assistant LLM APIs' own instructions (api_prompt) to the system
+# prompt. Off by default: the built-in Assist API's instructions repeat the exposed entity list.
+CONF_INCLUDE_API_PROMPT = "include_api_prompt"
+DEFAULT_INCLUDE_API_PROMPT = False
 CONF_FUNCTION_TOOLS = "functions"
 DEFAULT_CONF_FUNCTION_TOOLS = [
     {
