@@ -28,9 +28,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ExtendedOpenAIConfigEntry
 from .const import (
+    CONF_INCLUDE_API_PROMPT,
     CONF_LLM_HASS_API,
     CONF_PROMPT,
     CONF_SKILLS,
+    DEFAULT_INCLUDE_API_PROMPT,
     DEFAULT_LLM_HASS_API,
     DEFAULT_PROMPT,
     DEFAULT_WORKING_DIRECTORY,
@@ -190,6 +192,9 @@ class ExtendedOpenAIAgentEntity(
             exposed_entities, llm_context, user_input
         )
 
+        if self.subentry.data.get(CONF_INCLUDE_API_PROMPT, DEFAULT_INCLUDE_API_PROMPT):
+            system_prompt = _with_api_prompt(system_prompt, llm_api)
+
         # Set system prompt in chat log
         chat_log.content[0] = conversation.SystemContent(content=system_prompt)
 
@@ -302,6 +307,17 @@ def _tool_failed(content: conversation.ToolResultContent) -> bool:
         except ValueError:
             return False
     return isinstance(data, dict) and "error" in data
+
+
+def _with_api_prompt(prompt: str, llm_api: llm.APIInstance | None) -> str:
+    """The system prompt followed by the instructions of the selected LLM APIs.
+
+    Every Home Assistant LLM API ships instructions for its tools (Tools for Assist: "General
+    knowledge questions should be deferred to the web search tool"). Without them the model only
+    sees each tool's description and declines questions it was never told a tool is for.
+    """
+    api_prompt = (getattr(llm_api, "api_prompt", None) or "").strip()
+    return f"{prompt}\n\n{api_prompt}" if api_prompt else prompt
 
 
 def _empty_reply_speech(chat_log: ChatLog, text: str) -> str:

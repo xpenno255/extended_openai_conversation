@@ -72,3 +72,43 @@ def test_schema_helpers_tolerate_unconvertible_fragments() -> None:
     _make_nullable_optional(schema)
     _adjust_schema(marker)
     _make_nullable_optional(marker)
+
+
+def test_api_prompt_is_added_after_the_agent_prompt() -> None:
+    """Carried change 6: the selected LLM APIs' instructions reach the model when the agent asks for them."""
+    from custom_components.extended_openai_conversation.const import (
+        DEFAULT_INCLUDE_API_PROMPT,
+    )
+    from custom_components.extended_openai_conversation.conversation import (
+        _with_api_prompt,
+    )
+
+    api = SimpleNamespace(
+        api_prompt="General knowledge questions should be deferred to the web search tool."
+    )
+    assert (
+        _with_api_prompt("You are the kitchen assistant.", api)
+        == "You are the kitchen assistant.\n\nGeneral knowledge questions should be deferred to the web search tool."
+    )
+    for empty in (
+        None,
+        SimpleNamespace(api_prompt=""),
+        SimpleNamespace(api_prompt="  \n"),
+        SimpleNamespace(),
+    ):
+        assert _with_api_prompt("Prompt", empty) == "Prompt"
+    assert DEFAULT_INCLUDE_API_PROMPT is False, "off unless an agent turns it on"
+
+
+def test_the_advanced_step_offers_the_api_prompt_switch() -> None:
+    """Both subentry flows show the switch, or it could never be turned on."""
+    import inspect
+
+    from custom_components.extended_openai_conversation import config_flow
+
+    assert (
+        inspect.getsource(config_flow).count(
+            "CONF_INCLUDE_API_PROMPT,\n                default=DEFAULT_INCLUDE_API_PROMPT"
+        )
+        == 2
+    )

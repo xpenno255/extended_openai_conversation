@@ -44,6 +44,7 @@ from .const import (
     CONF_CONTEXT_TRUNCATE_STRATEGY,
     CONF_EXTRA_BODY,
     CONF_FUNCTION_TOOLS,
+    CONF_INCLUDE_API_PROMPT,
     CONF_LLM_HASS_API,
     CONF_MAX_FUNCTION_CALLS_PER_CONVERSATION,
     CONF_MAX_TOKENS,
@@ -68,6 +69,7 @@ from .const import (
     DEFAULT_CONTEXT_TRUNCATE_STRATEGY,
     DEFAULT_CONVERSATION_NAME,
     DEFAULT_EXTRA_BODY,
+    DEFAULT_INCLUDE_API_PROMPT,
     DEFAULT_LLM_HASS_API,
     DEFAULT_MAX_FUNCTION_CALLS_PER_CONVERSATION,
     DEFAULT_MAX_TOKENS,
@@ -128,6 +130,7 @@ DEFAULT_OPTIONS = types.MappingProxyType(
         CONF_CONTEXT_THRESHOLD: DEFAULT_CONTEXT_THRESHOLD,
         CONF_CONTEXT_TRUNCATE_STRATEGY: DEFAULT_CONTEXT_TRUNCATE_STRATEGY,
         CONF_SHORTEN_TOOL_CALL_ID: DEFAULT_SHORTEN_TOOL_CALL_ID,
+        CONF_INCLUDE_API_PROMPT: DEFAULT_INCLUDE_API_PROMPT,
         CONF_ADVANCED_OPTIONS: DEFAULT_ADVANCED_OPTIONS,
         CONF_LLM_HASS_API: DEFAULT_LLM_HASS_API,
     }
@@ -402,6 +405,14 @@ class ExtendedOpenAISubentryFlowHandler(ConfigSubentryFlow):
             vol.Optional(
                 CONF_SHORTEN_TOOL_CALL_ID,
                 default=DEFAULT_SHORTEN_TOOL_CALL_ID,
+            )
+        ] = BooleanSelector()
+
+        # Homelab: pass the selected LLM APIs' own instructions to the model
+        schema[
+            vol.Optional(
+                CONF_INCLUDE_API_PROMPT,
+                default=DEFAULT_INCLUDE_API_PROMPT,
             )
         ] = BooleanSelector()
 
@@ -767,6 +778,14 @@ class ExtendedOpenAIAITaskSubentryFlowHandler(ConfigSubentryFlow):
             vol.Optional(
                 CONF_SHORTEN_TOOL_CALL_ID,
                 default=DEFAULT_SHORTEN_TOOL_CALL_ID,
+            )
+        ] = BooleanSelector()
+
+        # Homelab: pass the selected LLM APIs' own instructions to the model
+        schema[
+            vol.Optional(
+                CONF_INCLUDE_API_PROMPT,
+                default=DEFAULT_INCLUDE_API_PROMPT,
             )
         ] = BooleanSelector()
 

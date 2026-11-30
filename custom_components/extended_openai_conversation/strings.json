@@ -50,10 +50,12 @@
             "reasoning_effort": "Reasoning effort",
             "extra_body": "Extra body (JSON for OpenAI-compatible backends)",
             "service_tier": "Service tier",
-            "shorten_tool_call_id": "Shorten tool call IDs"
+            "shorten_tool_call_id": "Shorten tool call IDs",
+            "include_api_prompt": "Pass tool instructions to the model"
           },
           "data_description": {
-            "shorten_tool_call_id": "Required for Mistral AI cloud API compatibility. Enable only if your provider requires short (9-character) tool call IDs. Keep disabled for OpenAI and most other providers."
+            "shorten_tool_call_id": "Required for Mistral AI cloud API compatibility. Enable only if your provider requires short (9-character) tool call IDs. Keep disabled for OpenAI and most other providers.",
+            "include_api_prompt": "Adds the instructions that each selected Home Assistant LLM API supplies for its tools to the end of the system prompt, as Home Assistant's own agents do. Leave off when the Assist API is selected and your prompt already lists the exposed entities."
           }
         }
       }
@@ -81,10 +83,12 @@
             "reasoning_effort": "Reasoning effort",
             "extra_body": "Extra body (JSON for OpenAI-compatible backends)",
             "service_tier": "Service tier",
-            "shorten_tool_call_id": "Shorten tool call IDs"
+            "shorten_tool_call_id": "Shorten tool call IDs",
+            "include_api_prompt": "Pass tool instructions to the model"
           },
           "data_description": {
-            "shorten_tool_call_id": "Required for Mistral AI cloud API compatibility. Enable only if your provider requires short (9-character) tool call IDs. Keep disabled for OpenAI and most other providers."
+            "shorten_tool_call_id": "Required for Mistral AI cloud API compatibility. Enable only if your provider requires short (9-character) tool call IDs. Keep disabled for OpenAI and most other providers.",
+            "include_api_prompt": "Adds the instructions that each selected Home Assistant LLM API supplies for its tools to the end of the system prompt, as Home Assistant's own agents do. Leave off when the Assist API is selected and your prompt already lists the exposed entities."
           }
         }
       }
