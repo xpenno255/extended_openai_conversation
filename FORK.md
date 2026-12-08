@@ -49,6 +49,14 @@ model through Home Assistant's LLM API.
    at the limit now ends with `LIMIT_NUDGE` as a user message ("Do not call any more tools. Answer
    now ... from the results above") and is made once.
 
+8. **Tool names match with `-` and `_` treated alike** (2026-12-08). A tool call is looked up by
+   its exact name first, then as the one tool whose name differs only in hyphens against
+   underscores, and runs under the tool's own name. vLLM 0.34's Gemma 4 parser returns
+   `basic-utilities__calculate` as `basic_utilities__calculate` (22 of 333 benchmark requests), and
+   Home Assistant prefixes a tool name with a hyphenated API slug when two selected APIs share
+   it; such a call used to end in `FunctionNotFound` and "Sorry, something went wrong". Two
+   tools that differ only that way are left unmatched.
+
 Guarded by `tests/test_homelab_llm_api.py` and `tests/test_homelab_voice_fallback.py`.
 
 ## Staying current

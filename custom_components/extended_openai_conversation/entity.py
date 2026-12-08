@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
+import dataclasses
 import json
 import logging
 from typing import TYPE_CHECKING, Any
@@ -90,6 +91,26 @@ def _messages_at_limit(messages: list[Any], n_requests: int) -> list[Any]:
     if n_requests <= 0:
         return messages
     return [*messages, {"role": "user", "content": LIMIT_NUDGE}]
+
+
+def _find_function_tool(
+    function_tools: list[dict[str, Any]], name: str
+) -> dict[str, Any] | None:
+    """Return the tool the model named, or None.
+
+    Homelab: the exact name first. Otherwise the one tool whose name differs from it only in
+    '-' against '_'. vLLM 0.34's Gemma 4 parser hands `basic-utilities__calculate` back as
+    `basic_utilities__calculate` (measured 2026-12-08), and Home Assistant prefixes a tool name
+    with a hyphenated API slug when two selected APIs share it, so without this such a call
+    ends in FunctionNotFound and the Echo says something went wrong. Two tools whose names
+    differ only that way are not guessed between.
+    """
+    for tool in function_tools:
+        if tool["spec"]["name"] == name:
+            return tool
+    loose = name.replace("-", "_")
+    alike = [t for t in function_tools if t["spec"]["name"].replace("-", "_") == loose]
+    return alike[0] if len(alike) == 1 else None
 
 
 def _tool_result_data(content: conversation.ToolResultContent) -> Any:
@@ -434,17 +455,24 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
 
             # Execute custom functions
             for tool_input in pending_tool_calls:
-                function_tool = next(
-                    (
-                        f
-                        for f in (function_tools)
-                        if f["spec"]["name"] == tool_input.tool_name
-                    ),
-                    None,
+                function_tool = _find_function_tool(
+                    function_tools, tool_input.tool_name
                 )
 
                 if function_tool is None:
                     raise FunctionNotFound(tool_input.tool_name)
+
+                # Homelab: found under a name that differs only in '-' against '_'. The call
+                # goes on under the tool's own name, which is what Home Assistant looks up.
+                if function_tool["spec"]["name"] != tool_input.tool_name:
+                    _LOGGER.info(
+                        "Tool call %s taken as %s",
+                        tool_input.tool_name,
+                        function_tool["spec"]["name"],
+                    )
+                    tool_input = dataclasses.replace(
+                        tool_input, tool_name=function_tool["spec"]["name"]
+                    )
 
                 tool_result_content = await self._execute_function_tool(
                     chat_log,
