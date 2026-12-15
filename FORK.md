@@ -5,7 +5,22 @@ Branch `homelab` (the default branch) = an upstream release of
 plus the changes below. Echo Experience needs them: its `echo_*` tools reach the
 model through Home Assistant's LLM API.
 
+## Homelab releases
+
+For every deployment, test the changes, update the manifest version and push
+the tested commit to GitHub. Publish a GitHub release with a v-prefixed version
+tag on that commit. Refresh Home Assistant Marketplace and install the exact
+release through Marketplace. Verify the installed version, check configuration
+and restart Core while idle. Check Repairs and the Echo Home voice path.
+Keep upstream tags separate from the fork's release tags.
+
 ## Carried changes
+
+Echo Home passes explicit lighting holds from registered Echo devices to
+Echo Experience 0.19.0 before model processing. The integration validates the
+room and returns a spoken confirmation or error. These requests use the normal
+chat log and bypass the Brief Mode chime. The hook is inactive without a
+configured lighting_holds map.
 
 1. **Upstream PR [#446](https://github.com/jekalmin/extended_openai_conversation/pull/446)**
    (simcop2387, branch `feature/hass-llm-api-integrations`) — built-in HA LLM API tool access.
@@ -57,7 +72,24 @@ model through Home Assistant's LLM API.
    it; such a call used to end in `FunctionNotFound` and "Sorry, something went wrong". Two
    tools that differ only that way are left unmatched.
 
-Guarded by `tests/test_homelab_llm_api.py` and `tests/test_homelab_voice_fallback.py`.
+9. **Echo Brief Mode** (2026-12-14). For registered Echo Experience devices on
+   `conversation.echo_home`, accepted light, TV and plug controls can finish
+   before the follow-up model call. The Show receives a readable caption. A
+   typed string selects local audio through Assist's existing media override,
+   including on ESPHome Dots. The sound means the request was accepted.
+   Questions, retries, mixed results and streamed replies keep normal speech.
+
+   In Developer Tools → Actions, run
+   `extended_openai_conversation.set_brief_mode` with `enabled: true` and optional
+   `volume: normal` (also quiet or loud). Settings persist. Use `enabled: false`
+   to restore speech. New installations default to off. Deploy brief.py and
+   the three brief_*.mp3 files alongside the fork. No satellite changes required.
+   Core 2026.12 exposes no per-agent audio override, so brief.py wraps the
+   private default processor's text_to_speech method in memory. Check that
+   method and the tts-start acknowledge_override flag after Core upgrades.
+   An incompatible signature leaves speech enabled.
+
+Guarded by `tests/test_homelab_llm_api.py`, `tests/test_homelab_voice_fallback.py` and `tests/test_brief.py`.
 
 ## Staying current
 

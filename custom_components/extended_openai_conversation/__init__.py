@@ -14,6 +14,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from . import brief
 from .const import (
     CONF_API_PROVIDER,
     CONF_API_VERSION,
@@ -40,6 +41,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up OpenAI Conversation."""
     await async_migrate_integration(hass)
     await async_setup_services(hass, config)
+    await brief.async_setup(hass)
     return True
 
 

@@ -63,7 +63,7 @@ jobs:
       - name: Merge latest upstream release
         run: |
           # Newest release on the line homelab is built on (skips e.g. 2.x patches when we're on 3.x).
-          base=$(git describe --tags --abbrev=0 HEAD)
+          base=$(git describe --tags --exclude 'v*' --abbrev=0 HEAD)
           tag="$base"
           for t in $(gh release list -R "$UPSTREAM" --limit 20 --json tagName --jq '.[].tagName'); do
             if git merge-base --is-ancestor "$base" "$t"; then tag="$t"; break; fi

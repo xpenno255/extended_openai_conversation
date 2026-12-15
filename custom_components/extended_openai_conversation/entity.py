@@ -34,6 +34,7 @@ from homeassistant.helpers import device_registry as dr, intent, llm, template
 from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
 
+from . import brief
 from .const import (
     CONF_CHAT_MODEL,
     CONF_CONTEXT_THRESHOLD,
@@ -127,7 +128,12 @@ def _tool_result_data(content: conversation.ToolResultContent) -> Any:
 
 
 def _make_tool_result_content(
-    agent_id: str, tool_call_id: str, tool_name: str, data: dict[str, Any]
+    agent_id: str,
+    tool_call_id: str,
+    tool_name: str,
+    data: dict[str, Any],
+    *,
+    error: bool = False,
 ) -> conversation.ToolResultContent:
     """Build a ToolResultContent across Home Assistant versions.
 
@@ -139,7 +145,7 @@ def _make_tool_result_content(
             agent_id=agent_id,
             tool_call_id=tool_call_id,
             tool_name=tool_name,
-            result=llm.ToolResult(data=data),
+            result=llm.ToolResult(data=data, error=error),
         )
     # Home Assistant before 2026.10
     return conversation.ToolResultContent(  # type: ignore[call-arg]
@@ -453,6 +459,7 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
             if pending_tool_calls:
                 _LOGGER.info("Response Tool Calls %s", pending_tool_calls)
 
+            batch = []
             # Execute custom functions
             for tool_input in pending_tool_calls:
                 function_tool = _find_function_tool(
@@ -483,6 +490,22 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
                 )
 
                 chat_log.async_add_assistant_content_without_tools(tool_result_content)
+
+                batch.append(tool_result_content)
+
+            # Finish before asking for any model text. A normal chat-log addition
+            # preserves the Show display without sending streaming speech deltas.
+            if (
+                n_requests == 0
+                and self.entity_id == "conversation.echo_home"
+                and not structure
+            ):
+                reply = brief.confirmation(
+                    self.hass, chat_log, llm_context, pending_tool_calls, batch
+                )
+                if reply is not None:
+                    chat_log.async_add_assistant_content_without_tools(reply)
+                    return
 
             # Update messages for next iteration
             messages = _convert_content_to_param(chat_log.content, shorten_tool_call_id)
@@ -664,10 +687,12 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
             if llm_api is None:
                 raise FunctionNotFound(tool_input.tool_name)
             tool_result: Any
+            failed = False
             try:
                 tool_result = await llm_api.async_call_tool(tool_input)
                 # Home Assistant 2026.10+ wraps tool output in llm.ToolResult
                 if hasattr(tool_result, "data"):
+                    failed = bool(getattr(tool_result, "error", False))
                     tool_result = tool_result.data
             except intent.MatchFailedError as err:
                 _LOGGER.warning(
@@ -683,6 +708,7 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
                 agent_id=self.entity_id,
                 tool_call_id=tool_input.id,
                 tool_name=tool_input.tool_name,
+                error=failed,
                 data={
                     "result": json.dumps(tool_result)
                     if isinstance(tool_result, dict)

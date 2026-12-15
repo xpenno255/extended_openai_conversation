@@ -73,3 +73,19 @@ download_skill:
 reload_skills:
   name: Reload skills
   description: Reload all skills from the user skills directory to pick up changes or newly added skills
+
+set_brief_mode:
+  name: Set Echo Brief Mode
+  description: Play a short chime for accepted Echo power and brightness commands.
+  fields:
+    enabled:
+      name: Enabled
+      required: true
+      selector:
+        boolean:
+    volume:
+      name: Chime level
+      description: Leave empty to keep the current level.
+      selector:
+        select:
+          options: [quiet, normal, loud]

@@ -152,6 +152,23 @@ class ExtendedOpenAIAgentEntity(
         chat_log: ChatLog,
     ) -> ConversationResult:
         """Call the API."""
+        # Resolve explicit room holds before an LLM can turn them into timers
+        # or permanent power requests. Keep their confirmation in the chat log.
+        if getattr(self, "entity_id", None) == "conversation.echo_home":
+            runtime = self.hass.data.get("echo_experience")
+            holds = getattr(runtime, "holds", None)
+            if holds and (answer := await holds.voice(user_input)):
+                chat_log.async_add_assistant_content_without_tools(
+                    conversation.AssistantContent(
+                        agent_id=self.entity_id, content=answer
+                    )
+                )
+                response = intent.IntentResponse(language=user_input.language)
+                response.async_set_speech(answer)
+                return ConversationResult(
+                    response=response, conversation_id=chat_log.conversation_id
+                )
+
         # Create LLM context
         llm_context = user_input.as_llm_context(DOMAIN)
 
