@@ -94,6 +94,45 @@ def _messages_at_limit(messages: list[Any], n_requests: int) -> list[Any]:
     return [*messages, {"role": "user", "content": LIMIT_NUDGE}]
 
 
+# Homelab: how the model reports a tool error, and what is said and shown instead. Asking for these
+# words in the prompt made volume requests pick the wrong tool more often (2026-12-25).
+FAILED_OPENINGS = ("The action failed.", "That action failed.")
+FAILED_SPEECH = "Something went wrong."
+
+
+async def _reword_failure(
+    deltas: AsyncGenerator[
+        conversation.AssistantContentDeltaDict | conversation.ToolResultContentDeltaDict
+    ],
+) -> AsyncGenerator[
+    conversation.AssistantContentDeltaDict | conversation.ToolResultContentDeltaDict
+]:
+    """Replace a reply's opening "The action failed." and pass everything else on unchanged.
+
+    Text is held back only while it could still become one of the openings.
+    """
+    held: str | None = ""  # None once the opening is settled.
+    async for delta in deltas:
+        text = delta.get("content")
+        if held is not None and isinstance(text, str) and set(delta) == {"content"}:
+            held += text
+            if any(o.startswith(held) and o != held for o in FAILED_OPENINGS):
+                continue
+            for opening in FAILED_OPENINGS:
+                if held.startswith(opening):
+                    held = FAILED_SPEECH + held[len(opening) :]
+                    break
+            yield {"content": held}
+            held = None
+            continue
+        if held:
+            yield {"content": held}
+            held = None
+        yield delta
+    if held:
+        yield {"content": held}
+
+
 def _find_function_tool(
     function_tools: list[dict[str, Any]], name: str
 ) -> dict[str, Any] | None:
@@ -448,7 +487,8 @@ class ExtendedOpenAIBaseLLMEntity(Entity):
             pending_tool_calls: list[llm.ToolInput] = []
 
             async for content in chat_log.async_add_delta_content_stream(
-                self.entity_id, self._transform_stream(chat_log, stream)
+                self.entity_id,
+                _reword_failure(self._transform_stream(chat_log, stream)),
             ):
                 if (
                     isinstance(content, conversation.AssistantContent)

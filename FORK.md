@@ -89,7 +89,12 @@ configured lighting_holds map.
    method and the tts-start acknowledge_override flag after Core upgrades.
    An incompatible signature leaves speech enabled.
 
-Guarded by `tests/test_homelab_llm_api.py`, `tests/test_homelab_voice_fallback.py` and `tests/test_brief.py`.
+10. **"Something went wrong." instead of "The action failed."** (2026-12-25). A reply that opens
+   with "The action failed." is reworded as it streams, for the voice and the screen alike; any
+   words after it stay. Done here and not in the prompt because each prompt wording tried either
+   sent more volume requests to the wrong tool or made the model retry or claim success.
+
+Guarded by `tests/test_reword_failure.py`, `tests/test_homelab_llm_api.py`, `tests/test_homelab_voice_fallback.py` and `tests/test_brief.py`.
 
 ## Staying current
 
